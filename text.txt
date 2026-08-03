@@ -1,104 +1,48 @@
--- ======================================================
--- ROBLOX FLY SCRIPT (LOCAL SCRIPT)
--- Đặt trong: StarterPlayer -> StarterPlayerScripts
--- Controls: Nhấn 'E' để Bật/Tắt | W,A,S,D di chuyển | Space (Lên) | Shift (Xuống)
--- ======================================================
-
-local UserInputService = game:GetService("UserInputService")
+-- Roblox Server Hop Script cho Grow a Garden
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
 
-local player = Players.LocalPlayer
-local character = player.Character or player.CharacterAdded:Wait()
-local humanoid = character:WaitForChild("Humanoid")
-local rootPart = character:WaitForChild("HumanoidRootPart")
+local PlaceId = game.PlaceId
 
--- Cấu hình cài đặt bay
-local FLY_KEY = Enum.KeyCode.E -- Phím bật/tắt bay
-local flySpeed = 50            -- Tốc độ bay
-local flying = false
+local function HopServer()
+    local servers = {}
+    local req = request or http_request or (http and http.request) or syn.request
+    
+    if req then
+        local url = string.format("https://games.roblox.com/v1/games/%d/servers/0?sortOrder=Asc&limit=100", PlaceId)
+        local response = req({Url = url, Method = "GET"})
+        
+        if response and response.Body then
+            local data = HttpService:JSONDecode(response.Body)
+            if data and data.data then
+                for _, server in ipairs(data.data) do
+                    -- Tìm server còn chỗ và không phải server hiện tại
+                    if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                        table.insert(servers, server.id)
+                    end
+                end
+            end
+        end
+    end
 
-local bodyVelocity = nil
-local bodyGyro = nil
-local renderConnection = nil
-
--- Cập nhật nhân vật mỗi khi reset/respawn
-player.CharacterAdded:Connect(function(newChar)
-	character = newChar
-	humanoid = character:WaitForChild("Humanoid")
-	rootPart = character:WaitForChild("HumanoidRootPart")
-	flying = false
-end)
-
--- Hàm bật/tắt chế độ bay
-local function toggleFly()
-	flying = not flying
-	
-	if flying then
-		-- 1. Tạo hiệu ứng lực giữ nhân vật trên không
-		bodyVelocity = Instance.new("BodyVelocity")
-		bodyVelocity.Velocity = Vector3.zero
-		bodyVelocity.MaxForce = Vector3.new(1, 1, 1) * 10^6
-		bodyVelocity.Parent = rootPart
-
-		bodyGyro = Instance.new("BodyGyro")
-		bodyGyro.CFrame = rootPart.CFrame
-		bodyGyro.MaxTorque = Vector3.new(1, 1, 1) * 10^6
-		bodyGyro.P = 10^4
-		bodyGyro.Parent = rootPart
-
-		-- Chuyển trạng thái nhân vật sang Flying
-		humanoid:ChangeState(Enum.HumanoidStateType.Flying)
-
-		-- Vòng lặp cập nhật hướng và tốc độ bay liên tục
-		renderConnection = RunService.RenderStepped:Connect(function()
-			if not flying or not rootPart then return end
-
-			local camera = workspace.CurrentCamera
-			local moveVector = Vector3.zero
-
-			-- Kiểm tra các phím di chuyển
-			if UserInputService:IsKeyDown(Enum.KeyCode.W) then
-				moveVector = moveVector + camera.CFrame.LookVector
-			end
-			if UserInputService:IsKeyDown(Enum.KeyCode.S) then
-				moveVector = moveVector - camera.CFrame.LookVector
-			end
-			if UserInputService:IsKeyDown(Enum.KeyCode.A) then
-				moveVector = moveVector - camera.CFrame.RightVector
-			end
-			if UserInputService:IsKeyDown(Enum.KeyCode.D) then
-				moveVector = moveVector + camera.CFrame.RightVector
-			end
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
-				moveVector = moveVector + Vector3.new(0, 1, 0) -- Bay lên
-			end
-			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
-				moveVector = moveVector - Vector3.new(0, 1, 0) -- Bay xuống
-			end
-
-			-- Xử lý tốc độ và hướng xoay
-			if moveVector.Magnitude > 0 then
-				bodyVelocity.Velocity = moveVector.Unit * flySpeed
-			else
-				bodyVelocity.Velocity = Vector3.zero
-			end
-
-			bodyGyro.CFrame = camera.CFrame
-		end)
-	else
-		-- Tắt chế độ bay & Dọn dẹp
-		if renderConnection then renderConnection:Disconnect() end
-		if bodyVelocity then bodyVelocity:Destroy() end
-		if bodyGyro then bodyGyro:Destroy() end
-		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-	end
+    if #servers > 0 then
+        -- Chọn ngẫu nhiên 1 server mới
+        local randomServerId = servers[math.random(1, #servers)]
+        TeleportService:TeleportToPlaceInstance(PlaceId, randomServerId, LocalPlayer)
+    else
+        -- Nếu không lấy được danh sách API, chuyển ngẫu nhiên bằng phương pháp mặc định
+        TeleportService:Teleport(PlaceId, LocalPlayer)
+    end
 end
 
--- Lắng nghe sự kiện nhấn phím
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end -- Bỏ qua nếu đang gõ chat
-	if input.KeyCode == FLY_KEY then
-		toggleFly()
-	end
-end)
+-- Thông báo khi script chạy
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "Server Hop Loaded!",
+    Text = "Đang tìm server mới...",
+    Duration = 3
+})
+
+-- Gọi hàm chuyển server
+HopServer()
