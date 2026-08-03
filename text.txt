@@ -1,0 +1,69 @@
+-- ======================================================
+-- HỆ THỐNG QUẢN LÝ NHÂN VẬT GAME (LUA SCRIPT)
+-- ======================================================
+
+-- 1. Khai báo thông tin nhân vật bằng Table (Key-Value)
+local player = {
+    name = "Kenshin",
+    level = 1,
+    exp = 0,
+    max_exp = 100,
+    hp = 100,
+    inventory = {"Thanh kiếm gỗ", "Bình máu nhỏ"}
+}
+
+-- 2. Hàm hiển thị thông tin nhân vật
+local function show_stats(p)
+    print("----------------------------------------")
+    print("👤 Tên nhân vật : " .. p.name)
+    print("⭐ Cấp độ       : " .. p.level)
+    print("📊 Kinh nghiệm  : " .. p.exp .. "/" .. p.max_exp)
+    print("❤️ Máu (HP)     : " .. p.hp)
+    
+    print("🎒 Túi đồ       :")
+    for index, item in ipairs(p.inventory) do
+        print("   " .. index .. ". " .. item)
+    end
+    print("----------------------------------------\n")
+end
+
+-- 3. Hàm xử lý nhận kinh nghiệm và Thăng cấp
+local function gain_exp(p, amount)
+    print("⚔️ " .. p.name .. " nhận được " .. amount .. " EXP!")
+    p.exp = p.exp + amount
+
+    -- Vòng lặp kiểm tra thăng cấp (có thể lên nhiều cấp cùng lúc)
+    while p.exp >= p.max_exp do
+        p.exp = p.exp - p.max_exp
+        p.level = p.level + 1
+        p.max_exp = math.floor(p.max_exp * 1.5) -- Tăng EXP yêu cầu cho cấp tiếp theo
+        p.hp = p.hp + 20                         -- Tăng HP tối đa
+        
+        print("🎉 CHÚC MỪNG! " .. p.name .. " đã thăng lên Cấp " .. p.level .. "!")
+    end
+end
+
+-- 4. Hàm thêm vật phẩm vào túi đồ
+local function add_item(p, item_name)
+    table.insert(p.inventory, item_name)
+    print("🎁 " .. p.name .. " nhặt được vật phẩm: [" .. item_name .. "]")
+end
+
+-- ======================================================
+-- CHẠY THỬ CHƯƠNG TRÌNH (DEMO)
+-- ======================================================
+
+-- Hiển thị thông tin ban đầu
+print("=== TRẠNG THÁI BAN ĐẦU ===")
+show_stats(player)
+
+-- Giả lập đánh quái nhận EXP
+gain_exp(player, 40)
+gain_exp(player, 80) -- Đủ EXP để thăng cấp lên Level 2
+
+-- Nhặt thêm vật phẩm
+add_item(player, "Giáp sắt")
+
+-- Hiển thị lại thông tin sau khi nhận EXP và nhặt đồ
+print("=== TRẠNG THÁI HIỆN TẠI ===")
+show_stats(player)
