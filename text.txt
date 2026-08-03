@@ -1,69 +1,104 @@
 -- ======================================================
--- HỆ THỐNG QUẢN LÝ NHÂN VẬT GAME (LUA SCRIPT)
+-- ROBLOX FLY SCRIPT (LOCAL SCRIPT)
+-- Đặt trong: StarterPlayer -> StarterPlayerScripts
+-- Controls: Nhấn 'E' để Bật/Tắt | W,A,S,D di chuyển | Space (Lên) | Shift (Xuống)
 -- ======================================================
 
--- 1. Khai báo thông tin nhân vật bằng Table (Key-Value)
-local player = {
-    name = "Kenshin",
-    level = 1,
-    exp = 0,
-    max_exp = 100,
-    hp = 100,
-    inventory = {"Thanh kiếm gỗ", "Bình máu nhỏ"}
-}
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
--- 2. Hàm hiển thị thông tin nhân vật
-local function show_stats(p)
-    print("----------------------------------------")
-    print("👤 Tên nhân vật : " .. p.name)
-    print("⭐ Cấp độ       : " .. p.level)
-    print("📊 Kinh nghiệm  : " .. p.exp .. "/" .. p.max_exp)
-    print("❤️ Máu (HP)     : " .. p.hp)
-    
-    print("🎒 Túi đồ       :")
-    for index, item in ipairs(p.inventory) do
-        print("   " .. index .. ". " .. item)
-    end
-    print("----------------------------------------\n")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+-- Cấu hình cài đặt bay
+local FLY_KEY = Enum.KeyCode.E -- Phím bật/tắt bay
+local flySpeed = 50            -- Tốc độ bay
+local flying = false
+
+local bodyVelocity = nil
+local bodyGyro = nil
+local renderConnection = nil
+
+-- Cập nhật nhân vật mỗi khi reset/respawn
+player.CharacterAdded:Connect(function(newChar)
+	character = newChar
+	humanoid = character:WaitForChild("Humanoid")
+	rootPart = character:WaitForChild("HumanoidRootPart")
+	flying = false
+end)
+
+-- Hàm bật/tắt chế độ bay
+local function toggleFly()
+	flying = not flying
+	
+	if flying then
+		-- 1. Tạo hiệu ứng lực giữ nhân vật trên không
+		bodyVelocity = Instance.new("BodyVelocity")
+		bodyVelocity.Velocity = Vector3.zero
+		bodyVelocity.MaxForce = Vector3.new(1, 1, 1) * 10^6
+		bodyVelocity.Parent = rootPart
+
+		bodyGyro = Instance.new("BodyGyro")
+		bodyGyro.CFrame = rootPart.CFrame
+		bodyGyro.MaxTorque = Vector3.new(1, 1, 1) * 10^6
+		bodyGyro.P = 10^4
+		bodyGyro.Parent = rootPart
+
+		-- Chuyển trạng thái nhân vật sang Flying
+		humanoid:ChangeState(Enum.HumanoidStateType.Flying)
+
+		-- Vòng lặp cập nhật hướng và tốc độ bay liên tục
+		renderConnection = RunService.RenderStepped:Connect(function()
+			if not flying or not rootPart then return end
+
+			local camera = workspace.CurrentCamera
+			local moveVector = Vector3.zero
+
+			-- Kiểm tra các phím di chuyển
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+				moveVector = moveVector + camera.CFrame.LookVector
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+				moveVector = moveVector - camera.CFrame.LookVector
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+				moveVector = moveVector - camera.CFrame.RightVector
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+				moveVector = moveVector + camera.CFrame.RightVector
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+				moveVector = moveVector + Vector3.new(0, 1, 0) -- Bay lên
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+				moveVector = moveVector - Vector3.new(0, 1, 0) -- Bay xuống
+			end
+
+			-- Xử lý tốc độ và hướng xoay
+			if moveVector.Magnitude > 0 then
+				bodyVelocity.Velocity = moveVector.Unit * flySpeed
+			else
+				bodyVelocity.Velocity = Vector3.zero
+			end
+
+			bodyGyro.CFrame = camera.CFrame
+		end)
+	else
+		-- Tắt chế độ bay & Dọn dẹp
+		if renderConnection then renderConnection:Disconnect() end
+		if bodyVelocity then bodyVelocity:Destroy() end
+		if bodyGyro then bodyGyro:Destroy() end
+		humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
 end
 
--- 3. Hàm xử lý nhận kinh nghiệm và Thăng cấp
-local function gain_exp(p, amount)
-    print("⚔️ " .. p.name .. " nhận được " .. amount .. " EXP!")
-    p.exp = p.exp + amount
-
-    -- Vòng lặp kiểm tra thăng cấp (có thể lên nhiều cấp cùng lúc)
-    while p.exp >= p.max_exp do
-        p.exp = p.exp - p.max_exp
-        p.level = p.level + 1
-        p.max_exp = math.floor(p.max_exp * 1.5) -- Tăng EXP yêu cầu cho cấp tiếp theo
-        p.hp = p.hp + 20                         -- Tăng HP tối đa
-        
-        print("🎉 CHÚC MỪNG! " .. p.name .. " đã thăng lên Cấp " .. p.level .. "!")
-    end
-end
-
--- 4. Hàm thêm vật phẩm vào túi đồ
-local function add_item(p, item_name)
-    table.insert(p.inventory, item_name)
-    print("🎁 " .. p.name .. " nhặt được vật phẩm: [" .. item_name .. "]")
-end
-
--- ======================================================
--- CHẠY THỬ CHƯƠNG TRÌNH (DEMO)
--- ======================================================
-
--- Hiển thị thông tin ban đầu
-print("=== TRẠNG THÁI BAN ĐẦU ===")
-show_stats(player)
-
--- Giả lập đánh quái nhận EXP
-gain_exp(player, 40)
-gain_exp(player, 80) -- Đủ EXP để thăng cấp lên Level 2
-
--- Nhặt thêm vật phẩm
-add_item(player, "Giáp sắt")
-
--- Hiển thị lại thông tin sau khi nhận EXP và nhặt đồ
-print("=== TRẠNG THÁI HIỆN TẠI ===")
-show_stats(player)
+-- Lắng nghe sự kiện nhấn phím
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end -- Bỏ qua nếu đang gõ chat
+	if input.KeyCode == FLY_KEY then
+		toggleFly()
+	end
+end)
